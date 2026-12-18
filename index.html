@@ -112,8 +112,25 @@ main{max-width:1400px;margin:0 auto;padding:16px;display:grid;gap:20px;grid-temp
 
   <h2 style="margin-top:8px">Weather</h2>
   <div class="links small" style="margin-bottom:8px"><a href="https://aviationweather.gov/data/metar/" target="_blank" rel="noopener">METAR</a><a href="https://aviationweather.gov/gfa/" target="_blank" rel="noopener">GFA</a><a href="https://aviationweather.gov/data/windtemp/" target="_blank" rel="noopener">Winds/Temps</a></div>
-  <div class="f"><label for="depMetar">Departure METAR</label><textarea id="depMetar" rows="2" spellcheck="false" placeholder="METAR KMHR 141935Z AUTO 00000KT 10SM CLR 11/04 A3027 RMK AO2 T01150041"></textarea><div class="apt-info" id="depMetarInfo"></div></div>
-  <div class="f"><label for="destMetar">Destination METAR</label><textarea id="destMetar" rows="2" spellcheck="false"></textarea><div class="apt-info" id="destMetarInfo"></div></div>
+  <div class="small" id="wxFeed" style="margin:-2px 0 10px;color:var(--mute)"></div>
+<style>
+.wxsrc{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-inline-start:8px;vertical-align:middle}
+.wxsrc button{min-height:28px;padding:2px 10px;font-size:12px;border:0;border-radius:0;background:var(--card);color:var(--mute)}
+.wxsrc button.on{background:var(--acc);color:#fff}
+.wxlab{display:flex;align-items:center;justify-content:space-between}
+.tafx{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:6px}
+.tafx input{min-height:36px;padding:6px 8px}
+</style>
+  <div class="f" data-wx="dep"><div class="wxlab"><label>Departure weather</label><span class="wxsrc"><button type="button" data-src="dep|metar">METAR</button><button type="button" data-src="dep|taf">TAF at ETD</button></span></div>
+    <textarea id="depMetar" rows="2" spellcheck="false" placeholder="METAR KMHR 141935Z AUTO 00000KT 10SM CLR 11/04 A3027 RMK AO2 T01150041"></textarea>
+    <textarea id="depTaf" rows="3" spellcheck="false" placeholder="TAF KMHR 141720Z 1418/1518 31008KT P6SM SKC FM150300 VRB04KT P6SM BKN040"></textarea>
+    <div class="tafx" id="depTafX"><div><label for="depTafT" style="font-size:12px">Temp °C (TAF has none)</label><input id="depTafT" inputmode="decimal" placeholder="estimate"></div><div><label for="depTafA" style="font-size:12px">Altimeter inHg</label><input id="depTafA" inputmode="decimal" placeholder="29.92"></div></div>
+    <div class="apt-info" id="depMetarInfo"></div><div class="apt-info" id="depTafInfo"></div></div>
+  <div class="f" data-wx="dest"><div class="wxlab"><label>Destination weather</label><span class="wxsrc"><button type="button" data-src="dest|metar">METAR</button><button type="button" data-src="dest|taf">TAF at ETA</button></span></div>
+    <textarea id="destMetar" rows="2" spellcheck="false" placeholder="METAR KMOD 141853Z 00000KT 8SM CLR 09/03 A3030"></textarea>
+    <textarea id="destTaf" rows="3" spellcheck="false" placeholder="TAF KMOD 141720Z 1418/1518 30010KT P6SM FEW040 TEMPO 1421/1424 5SM BR"></textarea>
+    <div class="tafx" id="destTafX"><div><label for="destTafT" style="font-size:12px">Temp °C (TAF has none)</label><input id="destTafT" inputmode="decimal" placeholder="estimate"></div><div><label for="destTafA" style="font-size:12px">Altimeter inHg</label><input id="destTafA" inputmode="decimal" placeholder="29.92"></div></div>
+    <div class="apt-info" id="destMetarInfo"></div><div class="apt-info" id="destTafInfo"></div></div>
   <div class="f"><label for="aloft">Winds &amp; temperature aloft (one altitude per line)</label><textarea id="aloft" rows="3" spellcheck="false" placeholder="5500 ft 350° 5 kt 10°C&#10;6500 ft 350 05 10&#10;6000 3505+10"></textarea><div class="apt-info" id="aloftInfo"></div></div>
   <div class="f"><label for="aloftValid">Valid time</label><input id="aloftValid" placeholder="e.g. 1418Z for use 1400-2100Z"></div>
 
@@ -207,6 +224,16 @@ main{max-width:1400px;margin:0 auto;padding:16px;display:grid;gap:20px;grid-temp
   </div>
 
 <style>
+#alts{display:flex;flex-wrap:wrap;gap:6px}
+#alts span{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:14px;font-weight:700}
+#alts span small{font-weight:500;color:var(--mute);margin-inline-start:5px}
+</style>
+  <div class="sec" id="secAlt">
+    <div class="sech"><h2>Airports along route</h2><span class="tag" id="altTag">for an engine failure · public-use, runway ≥ 2000 ft</span></div>
+    <div id="alts"></div>
+  </div>
+
+<style>
 .apcards{display:grid;gap:14px}
 .apc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
 .apc .hd{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}
@@ -261,7 +288,7 @@ main{max-width:1400px;margin:0 auto;padding:16px;display:grid;gap:20px;grid-temp
 .srcnote{font-size:11px;color:var(--mute);margin-top:6px}
 @media print{.apc{break-inside:avoid}.apc textarea,.apc select{border:none}.aplinks{display:none}}
 </style>
-  <div class="sec" id="secE">
+  <div class="sec" id="secE" hidden style="display:none">
     <div class="sech"><h2>Airports</h2><span class="tag">departure · destination · checkpoint airports</span><button class="sm" id="bCopyE">Copy</button></div>
     <div class="msg w" id="apSrc" style="margin-bottom:10px"></div>
     <div class="apcards" id="apcards"></div>
@@ -278,6 +305,7 @@ main{max-width:1400px;margin:0 auto;padding:16px;display:grid;gap:20px;grid-temp
 </style>
   <div class="sec" id="secD">
     <div class="sech"><h2>D · Verification</h2></div>
+    <div id="wxUsed"></div>
     <table class="vt stack" id="vt"></table>
     <div class="msg w" style="margin-top:10px">Fuel above 7.5 gal does not by itself satisfy regulations, school limits, or fuel for pattern work, go-arounds and landing — check these separately. This tool drafts a plan; it does not replace an official weather briefing, the AFM, current charts or your own independent check.</div>
     <details class="det"><summary>Intermediate calculations</summary><pre id="detail"></pre></details>
@@ -866,7 +894,8 @@ dialog h2{font-size:18px;margin-bottom:12px}
     const desMidPA = pressureAlt(desMidAlt, am.altim);
     const desOat = (aloft.temp + destOat) / 2;
     const desTas = casToTas(s.descentCas, desMidPA, desOat);
-    const desWind = vecAvgWind(am.wind.vrb ? { dir: 0, spd: 0 } : am.wind, aloft);
+    const desSfcWind = inp.destWind || (am.wind.vrb ? { dir: 0, spd: 0 } : am.wind);
+    const desWind = vecAvgWind(desSfcWind, aloft);
     const desTime = (cruiseAlt - tpa) / s.descentRate;
     const desTC = segs[segs.length - 1].tc;
     const dwt = windTriangle(desTC, desTas, desWind.dir, desWind.spd);
@@ -875,7 +904,7 @@ dialog h2{font-size:18px;margin-bottom:12px}
     const todPos = total - todDist;
 
     P.climb = { midAlt: climbMidAlt, midPA: climbMidPA, oat: climbOat, cas: s.climbCas, tas: climbTas, wind: climbWind, time: climbTime, gs: cwt.gs, dist: tocDist, fuel: climbTime / 60 * s.climbGph, sfcRoc, aloftRoc, avgRoc };
-    P.descent = { tpa, midAlt: desMidAlt, midPA: desMidPA, oat: desOat, cas: s.descentCas, tas: desTas, wind: desWind, time: desTime, gs: dwt.gs, dist: todDist, fuel: desTime / 60 * s.descentGph, pos: todPos };
+    P.descent = { sfcWind: desSfcWind, sfcWindSrc: inp.destWind ? 'TAF' : 'METAR', tpa, midAlt: desMidAlt, midPA: desMidPA, oat: desOat, cas: s.descentCas, tas: desTas, wind: desWind, time: desTime, gs: dwt.gs, dist: todDist, fuel: desTime / 60 * s.descentGph, pos: todPos };
     P.cruise = { effPower, alt: cruiseAlt, pa: cruisePA, oat: aloft.temp, isa: isaTemp(cruisePA), isaDev: cruiseIsaDev, da: densityAlt(cruisePA, aloft.temp), wind: aloft, map: map.value, afmTas, tas95, tas: tas95 };
     P.pa = { dep: depPA, cruise: cruisePA, dest: destPA };
     P.header = {
@@ -1056,6 +1085,107 @@ dialog h2{font-size:18px;margin-bottom:12px}
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
+/* TAF parsing and "forecast at time T" (added to Calc). */
+(function (C) {
+  const WX = /^(?:[-+]|VC)?(?:MI|PR|BC|DR|BL|SH|TS|FZ)?(?:DZ|RA|SN|SG|IC|PL|GR|GS|UP|BR|FG|FU|VA|DU|SA|HZ|PY|PO|SQ|FC|SS|DS)+$|^(?:[-+]|VC)?(?:TS|SH)$|^NSW$/;
+  // day/hour(/min) in a TAF -> UTC Date, anchored to a reference date (handles month wrap)
+  function mkDate(ref, d, h, m) {
+    let y = ref.getUTCFullYear(), mo = ref.getUTCMonth();
+    let t = Date.UTC(y, mo, d, h, m || 0);
+    if (t - ref.getTime() > 15 * 864e5) t = Date.UTC(y, mo - 1, d, h, m || 0);
+    if (ref.getTime() - t > 15 * 864e5) t = Date.UTC(y, mo + 1, d, h, m || 0);
+    return new Date(t);
+  }
+  function parseElems(toks) {
+    const e = {}; let i = 0;
+    while (i < toks.length) {
+      const t = toks[i];
+      let m;
+      if ((m = t.match(/^(VRB|\d{3})(\d{2,3})(?:G(\d{2,3}))?KT$/))) { e.wind = { vrb: m[1] === 'VRB', dir: m[1] === 'VRB' ? null : +m[1], spd: +m[2], gust: m[3] ? +m[3] : null }; }
+      else if (t === 'P6SM') e.vis = 6.01;
+      else if ((m = t.match(/^(\d+)SM$/))) e.vis = +m[1];
+      else if ((m = t.match(/^(\d)\/(\d)SM$/))) e.vis = (+m[1]) / (+m[2]);
+      else if (/^\d$/.test(t) && toks[i + 1] && /^\d\/\dSM$/.test(toks[i + 1])) { const f = toks[i + 1].match(/^(\d)\/(\d)SM$/); e.vis = +t + (+f[1]) / (+f[2]); i++; }
+      else if ((m = t.match(/^(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?$/))) { (e.clouds = e.clouds || []).push({ cov: m[1], ft: +m[2] * 100, cb: m[3] || '' }); }
+      else if ((m = t.match(/^VV(\d{3})$/))) { (e.clouds = e.clouds || []).push({ cov: 'VV', ft: +m[1] * 100 }); }
+      else if (t === 'SKC' || t === 'NSC' || t === 'CLR') e.clouds = [];
+      else if (/^WS\d{3}\/\d{5}KT$/.test(t)) e.ws = t;
+      else if (WX.test(t)) { (e.wx = e.wx || []).push(t); }
+      i++;
+    }
+    return e;
+  }
+  function parseTaf(raw, refDate) {
+    const out = { raw: (raw || '').trim(), groups: [], errors: [] };
+    if (!out.raw) return out;
+    let s = out.raw.toUpperCase().replace(/=+\s*$/, '').replace(/\s+/g, ' ').trim();
+    s = s.replace(/\bRMK\b.*$/, '');
+    const t = s.split(' '); let i = 0;
+    if (t[i] === 'TAF') i++;
+    while (t[i] === 'AMD' || t[i] === 'COR') i++;
+    if (!/^[A-Z0-9]{3,4}$/.test(t[i] || '')) { out.errors.push('Station ID not found'); return out; }
+    out.icao = t[i++];
+    let m = (t[i] || '').match(/^(\d{2})(\d{2})(\d{2})Z$/);
+    const ref = refDate instanceof Date ? refDate : new Date();
+    if (m) { out.issued = mkDate(ref, +m[1], +m[2], +m[3]); i++; }
+    m = (t[i] || '').match(/^(\d{2})(\d{2})\/(\d{2})(\d{2})$/);
+    if (!m) { out.errors.push('Valid period (ddhh/ddhh) not found'); return out; }
+    out.from = mkDate(ref, +m[1], +m[2]); out.to = mkDate(ref, +m[3], +m[4]); if (out.to <= out.from) out.to = new Date(out.to.getTime() + 30 * 864e5); i++;
+    let cur = { type: 'BASE', from: out.from, to: out.to, toks: [], text: '' };
+    const push = () => { cur.el = parseElems(cur.toks); cur.text = cur.toks.join(' '); out.groups.push(cur); };
+    while (i < t.length) {
+      const k = t[i];
+      let mm;
+      if ((mm = k.match(/^FM(\d{2})(\d{2})(\d{2})$/))) { push(); cur = { type: 'FM', from: mkDate(ref, +mm[1], +mm[2], +mm[3]), to: out.to, toks: [] }; i++; continue; }
+      if (k === 'BECMG' || k === 'TEMPO' || /^PROB\d{2}$/.test(k)) {
+        push(); let type = k; i++;
+        if (/^PROB/.test(type) && t[i] === 'TEMPO') { type += ' TEMPO'; i++; }
+        const p = (t[i] || '').match(/^(\d{2})(\d{2})\/(\d{2})(\d{2})$/);
+        cur = { type, from: p ? mkDate(ref, +p[1], +p[2]) : out.from, to: p ? mkDate(ref, +p[3], +p[4]) : out.to, toks: [] };
+        if (p) i++;
+        continue;
+      }
+      cur.toks.push(k); i++;
+    }
+    push();
+    // FM groups end where the next FM starts
+    const fms = out.groups.filter(g => g.type === 'BASE' || g.type === 'FM');
+    fms.forEach((g, j) => { if (fms[j + 1]) g.to = fms[j + 1].from; });
+    return out;
+  }
+  const ceilingOf = (el) => { const c = (el.clouds || []).filter(x => x.cov === 'BKN' || x.cov === 'OVC' || x.cov === 'VV'); return c.length ? Math.min(...c.map(x => x.ft)) : null; };
+  function category(vis, ceil) {
+    const v = vis == null ? 99 : vis, c = ceil == null ? 99999 : ceil;
+    if (c < 500 || v < 1) return 'LIFR';
+    if (c < 1000 || v < 3) return 'IFR';
+    if (c <= 3000 || v <= 5) return 'MVFR';
+    return 'VFR';
+  }
+  // Prevailing forecast at T, plus TEMPO/PROB/BECMG groups within ±windowMin of T.
+  function tafAt(taf, T, windowMin) {
+    const w = (windowMin == null ? 60 : windowMin) * 60000, tt = T.getTime();
+    const res = { inValid: tt >= taf.from.getTime() && tt <= taf.to.getTime(), el: {}, groups: [], nearby: [] };
+    let base = null;
+    taf.groups.forEach(g => { if ((g.type === 'BASE' || g.type === 'FM') && g.from.getTime() <= tt) base = g; });
+    if (!base) base = taf.groups[0];
+    const el = JSON.parse(JSON.stringify(base.el)); res.groups.push(base);
+    taf.groups.forEach(g => {
+      if (g.type !== 'BECMG') return;
+      if (g.from.getTime() < base.from.getTime()) return;
+      if (g.to.getTime() <= tt) { Object.assign(el, JSON.parse(JSON.stringify(g.el))); res.groups.push(g); }
+      else if (g.from.getTime() <= tt + w) res.nearby.push(g);
+    });
+    taf.groups.forEach(g => {
+      if (/TEMPO|PROB/.test(g.type) && g.from.getTime() <= tt + w && g.to.getTime() >= tt - w) res.nearby.push(g);
+      if (g.type === 'FM' && g !== base && g.from.getTime() > tt && g.from.getTime() <= tt + w) res.nearby.push(g);
+    });
+    res.el = el; res.ceil = ceilingOf(el); res.cat = category(el.vis, res.ceil);
+    return res;
+  }
+  C.parseTaf = parseTaf; C.tafAt = tafAt; C.flightCategory = category; C.tafCeiling = ceilingOf;
+})(window.Calc);
+</script>
+<script>
 {
 const C = window.Calc;
 const $ = (id) => document.getElementById(id);
@@ -1075,7 +1205,7 @@ const DEFAULT_CPS = [
 let DB = new Map(); let dbFull = false;
 const indexRows = (rows) => rows.forEach(r => r[0].forEach(id => { if (!DB.has(id)) DB.set(id, r); }));
 indexRows(FALLBACK);
-let S = Object.assign({}, C.DEFAULTS, load(K.set, {}), { rocPoints: [], tasPoints: [] });
+let S = Object.assign({}, C.DEFAULTS, { altMaxNm: 10, altMinRwy: 2000 }, load(K.set, {}), { rocPoints: [], tasPoints: [] });
 let LIB = load(K.lib, null) || { cps: DEFAULT_CPS.slice(), apts: [] };
 
 function aptLookup(code) {
@@ -1105,7 +1235,7 @@ function cpLookup(name) {
 }
 
 /* ---------- plan state ---------- */
-const blankPlan = () => ({ dep:'KMHR', dest:'', cps:[], date:new Date().toLocaleDateString('en-CA'), etd:'', depMetar:'', destMetar:'', aloft:'', aloftValid:'', alt:'auto', startFuel:S.usableFuel, useT:'1', ov:{} });
+const blankPlan = () => ({ dep:'KMHR', dest:'', cps:[], date:new Date().toLocaleDateString('en-CA'), etd:'', depMetar:'', destMetar:'', aloft:'', aloftValid:'', destTaf:'', depTaf:'', depSrc:'metar', destSrc:'metar', wxManual:false, wxAuto:{}, depTafT:'', depTafA:'', destTafT:'', destTafA:'', alt:'auto', startFuel:S.usableFuel, useT:'1', ov:{} });
 let PL = Object.assign(blankPlan(), load(K.draft, {}));
 let last = null;
 
@@ -1113,14 +1243,14 @@ function readForm() {
   PL.dep = $('dep').value.trim().toUpperCase(); PL.dest = $('dest').value.trim().toUpperCase();
   PL.date = $('date').value; PL.etd = $('etd').value.trim();
   PL.depMetar = $('depMetar').value; PL.destMetar = $('destMetar').value; PL.aloft = $('aloft').value;
-  PL.aloftValid = $('aloftValid').value.trim();
+  PL.aloftValid = $('aloftValid').value.trim(); ['destTaf', 'depTaf', 'depTafT', 'depTafA', 'destTafT', 'destTafA'].forEach(k => PL[k] = $(k).value);
   PL.alt = $('alt').value; PL.startFuel = S.usableFuel; PL.useT = $('useT').value;
   PL.ov = {};
 }
 function writeForm() {
   $('dep').value = PL.dep || ''; $('dest').value = PL.dest || ''; $('date').value = PL.date || ''; $('etd').value = PL.etd || '';
   $('depMetar').value = PL.depMetar || ''; $('destMetar').value = PL.destMetar || ''; $('aloft').value = PL.aloft || '';
-  $('aloftValid').value = PL.aloftValid || '';
+  $('aloftValid').value = PL.aloftValid || ''; ['destTaf', 'depTaf', 'depTafT', 'depTafA', 'destTafT', 'destTafA'].forEach(k => $(k).value = PL[k] || ''); showWxSrc();
   $('alt').value = String(PL.alt || 'auto'); $('useT').value = PL.useT || '1';
   renderCps();
 }
@@ -1305,32 +1435,105 @@ const etaS = (d) => d ? C.fmtLocal(d, S.timeZone) : '—';
 let rt;
 function recalc() { clearTimeout(rt); rt = setTimeout(doCalc, 120); }
 function doCalc() {
-  readForm(); save(K.draft, PL);
+  readForm(); autoSrc(); save(K.draft, PL);
   $('toFuelChip').textContent = `${(S.usableFuel - S.taxiFuel).toFixed(1)} gal`; $('toFuelChip').title = `${S.usableFuel} − taxi ${S.taxiFuel}`;
   const dep = aptLookup(PL.dep), dest = aptLookup(PL.dest);
   const ai = (a, code) => !code ? '' : a ? `${a.name} · ${a.lat.toFixed(4)}, ${a.lon.toFixed(4)} · ${a.elev} ft${a.tpa != null ? ' · TPA ' + a.tpa : ''}` : (dbFull ? 'Not found — add it under Custom airports' : 'Loading airport database…');
   $('depInfo').textContent = ai(dep, PL.dep); $('depInfo').className = 'apt-info' + (PL.dep && !dep ? ' bad' : '');
   $('destInfo').textContent = ai(dest, PL.dest); $('destInfo').className = 'apt-info' + (PL.dest && !dest ? ' bad' : '');
-  metarInfo('depMetar'); metarInfo('destMetar'); aloftInfo();
+  metarInfo('depMetar'); metarInfo('destMetar'); aloftInfo(); tafInfo();
   const cps = PL.cps.map(c => { const r = cpLookup(c.name); return r ? { name: c.name, lat: r.lat, lon: r.lon, waypoint: !!c.wpt } : null; }).filter(Boolean);
   const unknownCps = PL.cps.filter(c => !cpLookup(c.name)).map(c => c.name);
   const missing = [];
   if (!PL.dest) missing.push('Destination');
   if (!PL.etd) missing.push('ETD');
-  if (!PL.depMetar.trim()) missing.push('Departure METAR');
-  if (!PL.destMetar.trim()) missing.push('Destination METAR');
+  if (PL.depSrc === 'taf' ? !PL.depTaf.trim() : !PL.depMetar.trim()) missing.push(PL.depSrc === 'taf' ? 'Departure TAF' : 'Departure METAR');
+  if (PL.destSrc === 'taf' ? !PL.destTaf.trim() : !PL.destMetar.trim()) missing.push(PL.destSrc === 'taf' ? 'Destination TAF' : 'Destination METAR');
   if (!PL.aloft.trim()) missing.push('Winds aloft');
   // altitude suggestion even before full inputs
   if (dep && dest) { const h = C.hemisphereAltitude(C.gcBearing(dep.lat, dep.lon, dest.lat, dest.lon), S.varCorr); $('altSug').textContent = `MC ${hdg(h.mc)}° → ${h.alt}`; }
   else $('altSug').textContent = '—';
   let P = null;
   if (dep && dest && !missing.length) {
-    P = C.buildPlan({ dep, dest, checkpoints: cps, date: PL.date, etd: PL.etd, tz: S.timeZone, depMetar: PL.depMetar, destMetar: PL.destMetar,
-      aloftText: PL.aloft, cruiseAlt: PL.alt === 'auto' ? null : +PL.alt, startFuel: S.usableFuel, useTGroup: PL.useT === '1', overrides: PL.ov }, S);
+    const etdU = C.localToUtc(PL.date, PL.etd, S.timeZone);
+    const aloftRows = C.parseWindsAloft(PL.aloft).rows;
+    // temperature at a field estimated from the lowest winds-aloft temperature with the standard lapse rate
+    const estT = (elev) => { const r = aloftRows.find(x => x.temp != null); return r ? r.temp + 1.98 * (r.alt - elev) / 1000 : null; };
+    const W = { dep: { src: PL.depSrc }, dest: { src: PL.destSrc } };
+    ['dep', 'dest'].forEach(k => { const e = estT((k === 'dep' ? dep : dest).elev); $(k + 'TafT').placeholder = e == null ? 'enter' : 'est. ' + e.toFixed(0); });
+    const synth = (k, apt, T) => {
+      const taf = C.parseTaf(k === 'dep' ? PL.depTaf : PL.destTaf, T || etdU);
+      const o = W[k]; o.taf = taf;
+      if (taf.errors.length || !T) { o.err = taf.errors.join(' · ') || 'time unknown'; return ''; }
+      const sel = C.tafAt(taf, T, 60); o.sel = sel; o.time = T;
+      const tIn = num(k === 'dep' ? PL.depTafT : PL.destTafT), aIn = num(k === 'dep' ? PL.depTafA : PL.destTafA);
+      const t = tIn != null ? tIn : estT(apt.elev); o.temp = t; o.tempSrc = tIn != null ? 'entered' : 'estimated from winds aloft (std lapse)';
+      const al = aIn != null ? aIn : 29.92; o.alt = al; o.altSrc = aIn != null ? 'entered' : 'standard 29.92 — enter forecast/current if known';
+      const w = sel.el.wind; const ws = !w ? '00000KT' : (w.vrb ? 'VRB' : String(w.dir).padStart(3, '0')) + String(w.spd).padStart(2, '0') + (w.gust ? 'G' + w.gust : '') + 'KT';
+      if (!w) o.noWind = true;
+      const tt = t == null ? '//' : (t < 0 ? 'M' : '') + String(Math.round(Math.abs(t))).padStart(2, '0');
+      const p2 = (n) => String(n).padStart(2, '0');
+      return `METAR ${apt.id} ${p2(T.getUTCDate())}${p2(T.getUTCHours())}${p2(T.getUTCMinutes())}Z ${ws} ${tt}/${tt} A${Math.round(al * 100)}`;
+    };
+    const mk = (destT) => {
+      const depM = PL.depSrc === 'taf' ? synth('dep', dep, etdU) : PL.depMetar;
+      const destM = PL.destSrc === 'taf' ? synth('dest', dest, destT || etdU) : PL.destMetar;
+      return C.buildPlan({ dep, dest, checkpoints: cps, date: PL.date, etd: PL.etd, tz: S.timeZone, depMetar: depM, destMetar: destM,
+        aloftText: PL.aloft, cruiseAlt: PL.alt === 'auto' ? null : +PL.alt, startFuel: S.usableFuel, useTGroup: PL.useT === '1', overrides: PL.ov }, S);
+    };
+    P = mk(null);
+    if (PL.destSrc === 'taf') for (let k = 0; k < 3 && P.totals && P.totals.eta; k++) {
+      const prev = P.totals.eta.getTime(); P = mk(P.totals.eta);
+      if (!P.totals || !P.totals.eta || Math.abs(P.totals.eta.getTime() - prev) < 60000) break;
+    }
+    P.wxSrc = W;
+    ['dep', 'dest'].forEach(k => {
+      const o = W[k], lab = k === 'dep' ? 'Departure' : 'Destination', apt = k === 'dep' ? dep : dest;
+      if (o.src !== 'taf') return;
+      // drop METAR-specific warnings that do not apply to a TAF-derived observation
+      P.warnings = P.warnings.filter(x => !x.startsWith(lab + ' METAR is') && !x.startsWith(lab + ' METAR time'));
+      if (o.err) { P.errors.push(`${lab} TAF: ${o.err}`); return; }
+      const s = o.sel;
+      if (o.taf.icao !== apt.id && !(apt.ids || []).includes(o.taf.icao)) P.warnings.push(`${lab} TAF station ${o.taf.icao} ≠ ${apt.id}`);
+      if (!s.inValid) P.warnings.push(`${lab} TAF is not valid at ${k === 'dep' ? 'ETD' : 'ETA'} — get a current TAF.`);
+      if (s.cat !== 'VFR') P.warnings.push(`${lab} TAF at ${k === 'dep' ? 'ETD' : 'ETA'}: ${s.cat}.`);
+      if (o.noWind) P.warnings.push(`${lab} TAF: no wind group — calm assumed.`);
+      if (o.temp == null) P.errors.push(`${lab}: temperature needed — enter it or add winds-aloft temperatures.`);
+      else if (o.tempSrc !== 'entered') P.warnings.push(`${lab} temperature ${o.temp.toFixed(1)}°C is estimated (TAF has no temperature). Enter a forecast value if you have one.`);
+      if (o.altSrc !== 'entered') P.warnings.push(`${lab} altimeter assumed 29.92 (TAF has none).`);
+      s.nearby.forEach(g => P.warnings.push(`${lab} TAF ${g.type} ${C.fmtZ(g.from)}–${C.fmtZ(g.to)} near ${k === 'dep' ? 'ETD' : 'ETA'}: ${g.text}`));
+    });
     if (unknownCps.length) P.warnings.unshift(`Checkpoint(s) without coordinates ignored: ${unknownCps.join(', ')}`);
   }
   last = P;
   render(P, missing, dep, dest);
+}
+function tafInfo() {
+  ['dep', 'dest'].forEach(k => {
+    const v = $(k + 'Taf').value.trim(), el = $(k + 'TafInfo');
+    if (!v || PL[k + 'Src'] !== 'taf') { el.textContent = ''; return; }
+    const ref = C.localToUtc(PL.date, PL.etd || '1200', S.timeZone) || new Date();
+    const t = C.parseTaf(v, ref);
+    el.className = 'apt-info' + (t.errors.length ? ' bad' : '');
+    el.textContent = t.errors.length ? t.errors.join(' · ') : `${t.icao} valid ${C.fmtZ(t.from)}–${C.fmtZ(t.to)} · ${t.groups.length} groups`;
+  });
+}
+function showWxSrc() {
+  ['dep', 'dest'].forEach(k => {
+    const taf = PL[k + 'Src'] === 'taf';
+    $(k + 'Metar').hidden = taf; $(k + 'MetarInfo').hidden = taf;
+    $(k + 'Taf').hidden = !taf; $(k + 'TafX').style.display = taf ? '' : 'none'; $(k + 'TafInfo').hidden = !taf;
+    document.querySelectorAll(`[data-src^="${k}|"]`).forEach(b => b.classList.toggle('on', b.dataset.src === `${k}|${taf ? 'taf' : 'metar'}`));
+    const lab = document.querySelector(`[data-wx="${k}"] .wxlab label`); if (lab) lab.textContent = (k === 'dep' ? 'Departure' : 'Destination') + ' weather' + (PL.wxManual ? '' : ' (auto)');
+  });
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-src]'); if (!b) return; const [k, v] = b.dataset.src.split('|'); PL[k + 'Src'] = v; PL.wxManual = true; showWxSrc(); recalc(); });
+function wxText(e) {
+  if (!e) return '—';
+  const w = e.wind ? (e.wind.vrb ? 'VRB' : String(e.wind.dir).padStart(3, '0')) + String(e.wind.spd).padStart(2, '0') + (e.wind.gust ? 'G' + e.wind.gust : '') + 'KT' : 'wind n/a';
+  const v = e.vis == null ? '' : (e.vis > 6 ? 'P6SM' : e.vis + 'SM');
+  const cl = e.clouds ? (e.clouds.length ? e.clouds.map(c => c.cov + String(c.ft / 100).padStart(3, '0') + (c.cb || '')).join(' ') : 'SKC') : '';
+  return [w, v, (e.wx || []).join(' '), cl].filter(Boolean).join(' ');
 }
 function metarInfo(id) {
   const v = $(id).value.trim(), el = $(id + 'Info');
@@ -1359,7 +1562,7 @@ function render(P, missing, dep, dest) {
   }
   $('status').innerHTML = st.map(([c, t]) => `<div class="msg ${c}">${c === 'e' ? '⚠' : c === 'w' ? '!' : '✓'} <span>${esc(t)}</span></div>`).join('');
   const good = P && P.columns && !P.errors.filter(e => !e.startsWith('FUEL')).length;
-  renderA(P); renderB(good ? P : null); renderC(good ? P : null); renderD(P); drawProfile(); renderPerf(); renderAirports();
+  renderA(P); renderB(good ? P : null); renderC(good ? P : null); renderD(P); renderWx(P); renderAlt(P); drawProfile(); renderPerf(); renderAirports();
 }
 
 function gi(n, k, v, unit, sub, cls) {
@@ -1420,6 +1623,53 @@ function renderB(P) {
   const body = '<tbody>' + cols.map(c => `<tr><th scope="row"><span class="ph ${c.phase}">${c.phase}</span>${esc(c.name)}${c.kind === 'CP' && Math.abs(c.xtd) >= 0.5 ? `<span class="x">${f1(Math.abs(c.xtd))} NM ${c.xtd > 0 ? 'R' : 'L'}</span>` : ''}</th>${ROWS.map(([, fn, grp, low]) => { const v = fn(c); return v == null ? `<td class="dash${grp ? ' g' : ''}">—</td>` : `<td class="${grp ? 'g' : ''}${low && low(c) ? ' low' : ''}">${esc(v)}</td>`; }).join('')}</tr>`).join('') + '</tbody>';
   $('nl').innerHTML = head + body;
 }
+function wxUsedText(P) {
+  if (!P || !P.weather) return '';
+  const L = [], W = P.wxSrc || {};
+  [['dep', 'DEP', 'ETD'], ['dest', 'DEST', 'ETA']].forEach(([k, lab, when]) => {
+    const o = W[k] || {};
+    if (o.src === 'taf' && o.sel) {
+      const s = o.sel;
+      L.push(`${lab} TAF @ ${when} ${o.time ? C.fmtZ(o.time) : ''}: ${wxText(s.el)}  [${s.cat}${s.ceil != null ? ', ceiling ' + s.ceil + ' ft' : ''}]`);
+      L.push(`  from: ${s.groups.map(g => (g.type === 'BASE' ? '' : g.type + ' ') + g.text).join(' | ')}`);
+      s.nearby.forEach(g => L.push(`  ${g.type} ${C.fmtZ(g.from)}–${C.fmtZ(g.to)}: ${g.text}`));
+      L.push(`  temp ${o.temp != null ? o.temp.toFixed(1) + '°C' : '—'} (${o.tempSrc}) · altimeter ${o.alt.toFixed(2)} (${o.altSrc})`);
+      L.push(`  TAF: ${o.taf.raw}`);
+    } else L.push(`${lab} METAR: ${(k === 'dep' ? P.weather.dep : P.weather.dest).raw || '—'}`);
+  });
+  (P.weather.aloftRows || []).forEach(r => L.push(`ALOFT:  ${r.src}`));
+  return L.join('\n');
+}
+function renderWx(P) {
+  const t = wxUsedText(P);
+  $('wxUsed').innerHTML = t ? `<h3 style="font-size:14px;font-weight:800;margin:0 0 6px">Weather used</h3><pre style="background:var(--panel);border-radius:10px;padding:10px;font-size:12.5px;white-space:pre-wrap;margin:0 0 12px">${esc(t)}</pre>` : '';
+}
+function altList(P) {
+  if (!P || !P.route) return [];
+  const nodes = [P.route.segs[0].A].concat(P.route.segs.map(s => s.B));
+  if (!aptRows) aptRows = [...new Set(DB.values())];
+  const maxOff = S.altMaxNm || 10, out = [];
+  aptRows.forEach(r => {
+    const inf = INFO && INFO[r[0][0]];
+    if (INFO && Object.keys(INFO).length > 2) { if (!inf || !inf.cs) return; }
+    const rw = inf && inf.r ? Math.max(0, ...inf.r.map(x => +x[2] || 0)) : null;
+    if (rw != null && rw < (S.altMinRwy || 2000)) return;
+    const p = C.routeProximity(nodes, { lat: r[2], lon: r[3] });
+    if (!p || !p.inSpan || p.dist > maxOff) return;
+    const id = r[0].find(x => /^K[A-Z0-9]{3}$/.test(x)) || r[0][0];
+    if (r[0].includes(PL.dep) || r[0].includes(PL.dest)) return;
+    out.push({ id, name: r[1], along: p.along, off: p.dist, side: p.xtd > 0 ? 'R' : 'L', rw });
+  });
+  return out.sort((a, b) => a.along - b.along);
+}
+function renderAlt(P) {
+  const L = altList(P);
+  $('altTag').textContent = `for an engine failure · within ${S.altMaxNm || 10} NM of course · public-use, runway ≥ ${S.altMinRwy || 2000} ft`;
+  $('alts').innerHTML = !P || !P.route ? '<span class="muted" style="font-weight:400;border:0;background:none">Appears when the route is set.</span>'
+    : L.length ? L.map(a => `<span title="${esc(a.name)}${a.rw ? ' · longest rwy ' + a.rw + ' ft' : ''}">${esc(a.id)} ${esc(a.name.replace(/ (Airport|Airfield|Field)$/i, ''))}<small>${a.along.toFixed(0)} NM · ${a.off.toFixed(1)}${a.side}</small></span>`).join('')
+    : '<span class="muted" style="font-weight:400">None within range.</span>';
+}
+const altText = (P) => altList(P).map(a => `${a.id} ${a.name} — ${a.along.toFixed(0)} NM along, ${a.off.toFixed(1)} NM ${a.side}`).join('\n');
 function renderC(P) {
   if (!P) { $('gc').innerHTML = ''; $('fuelbar').innerHTML = ''; $('fuelnote').textContent = ''; return; }
   const t = P.totals;
@@ -1477,7 +1727,7 @@ function detailText(P) {
 
 
 /* ---------- airports section ---------- */
-var INFO = null; const DG_AVAIL = new Set(["diagrams/KACV.webp", "diagrams/KAPC.webp", "diagrams/KBAB.webp", "diagrams/KBAM.webp", "diagrams/KBFL.webp", "diagrams/KBIH.webp", "diagrams/KBUR.webp", "diagrams/KBVU.webp", "diagrams/KCCR.webp", "diagrams/KCDC.webp", "diagrams/KCHD.webp", "diagrams/KCIC.webp", "diagrams/KCMA.webp", "diagrams/KCNO.webp", "diagrams/KCRQ.webp", "diagrams/KCXP.webp", "diagrams/KDAG.webp", "diagrams/KDMA.webp", "diagrams/KDPG.webp", "diagrams/KDVT.webp", "diagrams/KEDW-2.webp", "diagrams/KEDW-3.webp", "diagrams/KEDW.webp", "diagrams/KEKO.webp", "diagrams/KELY.webp", "diagrams/KEMT.webp", "diagrams/KENV.webp", "diagrams/KFAT.webp", "diagrams/KFCH.webp", "diagrams/KFFZ.webp", "diagrams/KFHU.webp", "diagrams/KHWD.webp", "diagrams/KLVK.webp", "diagrams/KMCC.webp", "diagrams/KMER.webp", "diagrams/KMHR.webp", "diagrams/KMOD.webp", "diagrams/KMRY.webp", "diagrams/KMYV.webp", "diagrams/KNUQ.webp", "diagrams/KOAK.webp", "diagrams/KOAR.webp", "diagrams/KPAO.webp", "diagrams/KRDD.webp", "diagrams/KRHV.webp", "diagrams/KRNO.webp", "diagrams/KSAC.webp", "diagrams/KSCK.webp", "diagrams/KSFO.webp", "diagrams/KSJC.webp", "diagrams/KSMF.webp", "diagrams/KSNS.webp", "diagrams/KSQL.webp", "diagrams/KSTS.webp", "diagrams/KSUU.webp", "diagrams/KTRK.webp", "diagrams/KTVL.webp"]); let infoState = 'loading'; const PEDIT = new Set();
+var INFO = null; const DG_AVAIL = new Set(["diagrams/KACV.webp", "diagrams/KAPC.webp", "diagrams/KBAB.webp", "diagrams/KBAM.webp", "diagrams/KBFL.webp", "diagrams/KBIH.webp", "diagrams/KBUR.webp", "diagrams/KBVU.webp", "diagrams/KCCR.webp", "diagrams/KCDC.webp", "diagrams/KCHD.webp", "diagrams/KCIC.webp", "diagrams/KCMA.webp", "diagrams/KCNO.webp", "diagrams/KCRQ.webp", "diagrams/KCXP.webp", "diagrams/KDAG.webp", "diagrams/KDMA.webp", "diagrams/KDPG.webp", "diagrams/KDVT.webp", "diagrams/KEDW-2.webp", "diagrams/KEDW-3.webp", "diagrams/KEDW.webp", "diagrams/KEKO.webp", "diagrams/KELY.webp", "diagrams/KEMT.webp", "diagrams/KENV.webp", "diagrams/KFAT.webp", "diagrams/KFCH.webp", "diagrams/KFFZ.webp", "diagrams/KFHU.webp", "diagrams/KHWD.webp", "diagrams/KLVK.webp", "diagrams/KMCC.webp", "diagrams/KMER.webp", "diagrams/KMHR.webp", "diagrams/KMOD.webp", "diagrams/KMRY.webp", "diagrams/KMYV.webp", "diagrams/KNUQ.webp", "diagrams/KOAK.webp", "diagrams/KOAR.webp", "diagrams/KPAO.webp", "diagrams/KRDD.webp", "diagrams/KRHV.webp", "diagrams/KRNO.webp", "diagrams/KSAC.webp", "diagrams/KSCK.webp", "diagrams/KSFO.webp", "diagrams/KSJC.webp", "diagrams/KSMF.webp", "diagrams/KSNS.webp", "diagrams/KSQL.webp", "diagrams/KSTS.webp", "diagrams/KSUU.webp", "diagrams/KTRK.webp", "diagrams/KTVL.webp"]); const SHOW_AIRPORTS = false; let infoState = 'loading'; const PEDIT = new Set();
 fetch('airport_info.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(j => { INFO = j; infoState = 'ok'; doCalc(); })
   .catch(() => { INFO = {}; infoState = 'fail'; renderAirports(); });
@@ -1582,6 +1832,7 @@ function aptDiagram(a, info, fav, patFor) {
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Runway layout of ${esc(a.id)}">${s}</svg>`;
 }
 function renderAirports() {
+  if (typeof SHOW_AIRPORTS === 'undefined' || !SHOW_AIRPORTS) return;
   const src = $('apSrc'), box = $('apcards'); if (!box) return;
   const list = aptAirports();
   const nasr = INFO && INFO._src === 'NASR';
@@ -1725,6 +1976,73 @@ function renderPerf() {
 }
 $('perf').addEventListener('toggle', renderPerf);
 $('ptStep').addEventListener('change', renderPerf);
+
+/* ---------- weather feed (wx/latest.json from GitHub Actions), multi-report paste, auto METAR/TAF ---------- */
+let WXF = null;
+fetch('wx/latest.json', { cache: 'no-store' }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { WXF = j; autoFill(false); recalc(); }).catch(() => { WXF = null; feedNote(); });
+function feedNote() {
+  const el = $('wxFeed'); if (!el) return;
+  if (!WXF) { el.innerHTML = 'Auto weather feed not available here — paste METAR/TAF (several at once is fine).'; return; }
+  const age = Math.round((Date.now() - Date.parse(WXF.fetched)) / 60000);
+  el.innerHTML = `Latest feed: fetched ${age} min ago (aviationweather.gov)${age > 45 ? ' <b style="color:var(--warn)">— stale, check source</b>' : ''} · <a href="#" id="wxFill" style="color:var(--acc);font-weight:700">Fill latest</a>`;
+  const f = $('wxFill'); if (f) f.onclick = (e) => { e.preventDefault(); autoFill(true); recalc(); toast('Filled latest METAR/TAF'); };
+}
+PL.wxAuto = PL.wxAuto || {};
+function autoFill(force) {
+  feedNote(); if (!WXF) return; PL.wxAuto = PL.wxAuto || {};
+  const put = (field, val) => { if (!val) return; const cur = $(field).value.trim(); if (force || !cur || cur === (PL.wxAuto[field] || '')) { $(field).value = val; PL.wxAuto[field] = val; } };
+  const d = $('dep').value.trim().toUpperCase(), a = $('dest').value.trim().toUpperCase();
+  put('depMetar', (WXF.metar[d] || [])[0]); put('depTaf', WXF.taf[d]);
+  put('destMetar', (WXF.metar[a] || [])[0]); put('destTaf', WXF.taf[a]);
+}
+// Split pasted text into individual METAR/TAF reports
+function splitReports(text) {
+  const lines = String(text || '').toUpperCase().split(/\n/); const reps = []; let cur = null;
+  const start = /^\s*(?:(METAR|SPECI|TAF)(?:\s+(?:AMD|COR))?\s+)?([A-Z][A-Z0-9]{3})\s+(\d{2})(\d{2})(\d{2})Z\b/;
+  lines.forEach(l => {
+    const m = l.match(start);
+    if (m && (m[1] || !cur || /^\S/.test(l))) {
+      if (cur) reps.push(cur);
+      const isTaf = m[1] === 'TAF' || /^\s*(?:TAF\s+)?(?:AMD\s+|COR\s+)?[A-Z0-9]{4}\s+\d{6}Z\s+\d{4}\/\d{4}/.test(l);
+      cur = { kind: isTaf ? 'TAF' : 'METAR', icao: m[2], d: +m[3], hh: +m[4], mm: +m[5], raw: l.trim() };
+    } else if (cur && l.trim()) cur.raw += ' ' + l.trim();
+  });
+  if (cur) reps.push(cur);
+  return reps;
+}
+function distribute(reps) {
+  const etd = C.localToUtc(PL.date, PL.etd, S.timeZone) || new Date();
+  const eta = (last && last.totals && last.totals.eta) || new Date(etd.getTime() + 3600e3);
+  const when = (r) => { const t = Date.UTC(etd.getUTCFullYear(), etd.getUTCMonth(), r.d, r.hh, r.mm); return t - etd.getTime() > 15 * 864e5 ? t - 30 * 864e5 : (etd.getTime() - t > 15 * 864e5 ? t + 30 * 864e5 : t); };
+  const pick = (ids, kind, T) => {
+    const c = reps.filter(r => r.kind === kind && ids.includes(r.icao));
+    if (!c.length) return null;
+    if (kind === 'TAF') {
+      const ok = c.filter(r => { const t = C.parseTaf(r.raw, T); return !t.errors.length && T >= t.from && T <= t.to; });
+      return (ok.length ? ok : c).sort((x, y) => when(y) - when(x))[0].raw;
+    }
+    const before = c.filter(r => when(r) <= T.getTime() + 30 * 60e3);
+    return (before.length ? before : c).sort((x, y) => when(y) - when(x))[0].raw;
+  };
+  const da = aptLookup(PL.dep), aa = aptLookup(PL.dest);
+  const di = da ? da.ids || [da.id] : [PL.dep], ai = aa ? aa.ids || [aa.id] : [PL.dest];
+  const set = (f, v) => { if (v) $(f).value = v; };
+  set('depMetar', pick(di, 'METAR', etd)); set('depTaf', pick(di, 'TAF', etd));
+  set('destMetar', pick(ai, 'METAR', etd)); set('destTaf', pick(ai, 'TAF', eta));
+}
+['depMetar', 'depTaf', 'destMetar', 'destTaf'].forEach(id => $(id).addEventListener('paste', () => setTimeout(() => {
+  const reps = splitReports($(id).value);
+  if (reps.length > 1) { distribute(reps); recalc(); toast(`Sorted ${reps.length} reports by airport and time`); }
+}, 0)));
+// Auto METAR/TAF choice from how far ahead the flight is (until the user toggles by hand)
+function autoSrc() {
+  if (PL.wxManual) return;
+  const etd = C.localToUtc(PL.date, PL.etd, S.timeZone); if (!etd) return;
+  const eta = (last && last.totals && last.totals.eta) || new Date(etd.getTime() + 3600e3);
+  const ahead = (t) => (t.getTime() - Date.now()) / 3600e3;
+  const d = ahead(etd) > 2 ? 'taf' : 'metar', a = ahead(eta) > 2 ? 'taf' : 'metar';
+  if (PL.depSrc !== d || PL.destSrc !== a) { PL.depSrc = d; PL.destSrc = a; showWxSrc(); }
+}
 /* ---------- vertical profile ---------- */
 const prof = $('prof');
 function drawProfile() {
@@ -1768,7 +2086,7 @@ function textC() { return [...$('gc').querySelectorAll('.gi')].map(g => `${g.que
 $('bCopyA').onclick = () => copyText(textA());
 $('bCopyB').onclick = () => { const t = textB(); t ? copyText(t) : toast('Nothing to copy yet'); };
 $('bCopyC').onclick = () => copyText(textC());
-$('bCopy').onclick = () => { if (!last || !last.columns) { toast('Nothing to copy yet'); return; } copyText(`DA40 — ${PL.dep} → ${PL.dest} ${PL.date} ETD ${PL.etd}\n\n[A]\n${textA()}\n\n[B]\n${textB()}\n\n[C]\n${textC()}\n\n[Airports]\n${textE()}`); };
+$('bCopy').onclick = () => { if (!last || !last.columns) { toast('Nothing to copy yet'); return; } copyText(`DA40 — ${PL.dep} → ${PL.dest} ${PL.date} ETD ${PL.etd}\n\n[A]\n${textA()}\n\n[B]\n${textB()}\n\n[C]\n${textC()}\n\n[Weather used]\n${wxUsedText(last)}\n\n[Airports along route]\n${altText(last)}`); };
 $('bPrint').onclick = () => {
   try { window.print(); setTimeout(() => toast('If no print dialog opened, open this page full-screen and use your browser’s Print (⌘P).'), 600); }
   catch (e) { toast('Printing is blocked here — open the page full-screen and use ⌘P / Share → Print.'); }
@@ -1826,7 +2144,7 @@ const SET_FIELDS = [
   ['climbIas', 'Climb IAS (kt)'], ['climbCas', 'Climb CAS (kt)'], ['climbGph', 'Climb fuel flow (gph)'], ['cruiseGph', 'Cruise fuel flow (gph)'], ['tasFactor', 'Cruise TAS correction (factor)'],
   ['descentIas', 'Descent IAS (kt)'], ['descentCas', 'Descent CAS (kt)'], ['descentGph', 'Descent fuel flow (gph)'], ['descentRate', 'Rate of descent (fpm)'],
   ['patternHeight', 'Pattern height (ft AGL)'], ['isaSL', 'ISA temp at MSL (°C)'], ['stdPressure', 'Standard pressure (inHg)'],
-  ['timeZone', 'Time zone (IANA)', 'text'], ['xtdWarnNm', 'Checkpoint off-course warning (NM)'], ['metarMaxAgeMin', 'METAR age warning (min before ETD)'],
+  ['timeZone', 'Time zone (IANA)', 'text'], ['xtdWarnNm', 'Checkpoint off-course warning (NM)'], ['altMaxNm', 'Along-route airports: max distance from course (NM)'], ['altMinRwy', 'Along-route airports: min runway (ft)'], ['metarMaxAgeMin', 'METAR age warning (min before ETD)'],
   ['tasSL', 'Fallback TAS outside 55–65% (kt at SL ISA)'],
   ['chartPaMin', 'AFM chart PA min (ft)'], ['chartPaMax', 'AFM chart PA max (ft)'], ['chartOatMin', 'AFM chart OAT min (°C)'], ['chartOatMax', 'AFM chart OAT max (°C)']
 ];
@@ -1918,7 +2236,8 @@ applyTheme($('theme').value);
 $('theme').onchange = () => { save(K.theme, $('theme').value); applyTheme($('theme').value); };
 
 /* ---------- wire up ---------- */
-['dep', 'dest', 'date', 'etd', 'depMetar', 'destMetar', 'aloft', 'aloftValid', 'alt', 'useT']
+['dep', 'dest'].forEach(id => $(id).addEventListener('change', () => { autoFill(false); recalc(); }));
+['dep', 'dest', 'date', 'etd', 'depMetar', 'destMetar', 'destTaf', 'depTaf', 'depTafT', 'depTafA', 'destTafT', 'destTafA', 'aloft', 'aloftValid', 'alt', 'useT']
   .forEach(id => $(id).addEventListener('input', recalc));
 buildSettings(); renderLib(); writeForm(); renderTests(); doCalc();
 
