@@ -92,8 +92,14 @@ main{max-width:1400px;margin:0 auto;padding:16px;display:grid;gap:20px;grid-temp
 <main>
 <section id="inputs" class="panel" aria-label="Flight inputs">
   <h2>Route</h2>
-  <div class="row">
+<style>
+.rtrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;margin-bottom:10px;align-items:start}
+#bSwap{margin-top:22px;width:40px;min-height:40px;padding:0;border-radius:50%;font-size:18px;line-height:1;color:var(--acc);background:var(--card)}
+#bSwap:hover{background:var(--acc);color:#fff;border-color:var(--acc)}
+</style>
+  <div class="rtrow">
     <div><label for="dep">Departure</label><input id="dep" autocomplete="off" spellcheck="false" style="text-transform:uppercase" value="KMHR"><div class="apt-info" id="depInfo"></div></div>
+    <button type="button" id="bSwap" title="Swap departure and destination" aria-label="Swap departure and destination">⇄</button>
     <div><label for="dest">Destination</label><input id="dest" autocomplete="off" spellcheck="false" style="text-transform:uppercase" placeholder="e.g. KMOD"><div class="apt-info" id="destInfo"></div></div>
   </div>
   <label>Visual checkpoints <span class="muted" style="font-weight:400">— projected onto the direct course; tick WPT only to overfly</span></label>
@@ -1431,6 +1437,68 @@ const varS = (v) => (v > 0 ? '+' : '') + v;
 const windDirS = (d, s) => s < 0.05 ? 'CALM' : hdg(d);
 const etaS = (d) => d ? C.fmtLocal(d, S.timeZone) : '—';
 
+/* Japanese wording for warning/error/info messages (display only; logic stays in English). */
+const JP_RULES = [
+  [/^Enter: (.*)$/, (m, a) => '未入力：' + a.replace(/Departure METAR/g, '出発地METAR').replace(/Destination METAR/g, '目的地METAR').replace(/Departure TAF/g, '出発地TAF').replace(/Destination TAF/g, '目的地TAF').replace(/Destination/g, '目的地').replace(/ETD/g, 'ETD').replace(/Winds aloft/g, '上空の風・気温')],
+  [/^All checks passed — still verify AFM readings and weather\.$/, () => 'すべてのチェックを通過しました。AFMの読み取り値と気象は自分でも確認してください。'],
+  [/^FUEL: planned remaining (\S+) gal is BELOW personal minimum (\S+) gal\.$/, (m, a, b) => `燃料：予定残燃料 ${a} gal がパーソナルミニマム ${b} gal を下回っています。`],
+  [/^Short flight: climb \((\S+) NM\) \+ descent \((\S+) NM\) exceeds route distance \((\S+) NM\)\. Cruise altitude (\d+) ft cannot be reached.*$/, (m, a, b, c, d) => `短距離：上昇 ${a} NM＋降下 ${b} NM がルート距離 ${c} NM を超えます。巡航高度 ${d} ft では巡航区間が取れません。低い高度を選んでください。`],
+  [/^Checkpoint\(s\) without coordinates ignored: (.*)$/, (m, a) => `座標のないチェックポイントは無視しました：${a}`],
+  [/^Checkpoint (.+) is (\S+) NM (right|left) of course\.$/, (m, n, d, s) => `チェックポイント ${n} はコースの${s === 'right' ? '右' : '左'} ${d} NM にあります。`],
+  [/^Checkpoint (.+) projects outside the route span.*$/, (m, n) => `チェックポイント ${n} はルートの範囲外にあります（端に寄せて計算）。順番や地点を確認してください。`],
+  [/^Cruise altitude (\d+) ft differs from hemispheric suggestion (\d+) ft \(MC (\d+)°\)\. Confirm\.$/, (m, a, b, c) => `巡航高度 ${a} ft が半円則の推奨 ${b} ft（MC ${c}°）と違います。確認してください。`],
+  [/^Cruise altitude must be above destination TPA$/, () => '巡航高度は目的地のTPAより高くしてください。'],
+  [/^Cruise altitude must be well above departure elevation$/, () => '巡航高度は出発地の標高より十分高くしてください。'],
+  [/^(Departure|Destination) airport not resolved$/, (m, k) => `${k === 'Departure' ? '出発地' : '目的地'}の空港が見つかりません。`],
+  [/^Departure and destination are the same or too close$/, () => '出発地と目的地が同じか、近すぎます。'],
+  [/^Field elevation missing for (\S+)$/, (m, a) => `${a} の標高データがありません。`],
+  [/^Flight date \/ ETD invalid.*$/, () => '日付またはETDが正しくありません（YYYY-MM-DD と HHMM）。'],
+  [/^Winds aloft not entered$/, () => '上空の風・気温が未入力です。'],
+  [/^Winds aloft temperature missing at cruise altitude$/, () => '巡航高度の気温がありません（上空の風の行に気温を入れてください）。'],
+  [/^Winds aloft: Cannot parse: "(.*)"$/, (m, a) => `上空の風：「${a}」を読み取れません。`],
+  [/^Winds aloft: nearest \((\d+) ft\) — not at cruise altitude\.$/, (m, a) => `上空の風：巡航高度の行がないため、${a} ft の値を使っています。`],
+  [/^Winds aloft: (.*)\.$/, (m, a) => `上空の風：${a}`],
+  [/^Climb: (.*)$/, (m, a) => `上昇：${a}`],
+  [/^Descent: (.*)$/, (m, a) => `降下：${a}`],
+  [/^Starting fuel (\S+) gal exceeds usable capacity (\S+) gal\.$/, (m, a, b) => `搭載燃料 ${a} gal が使用可能量 ${b} gal を超えています。`],
+  [/^(Departure|Destination) METAR is (\d+) min older than ETD — obtain current weather\.$/, (m, k, a) => `${k === 'Departure' ? '出発地' : '目的地'}のMETARがETDより ${a} 分古いです。最新の気象を入手してください。`],
+  [/^(Departure|Destination) METAR time is after ETD by (\d+) min — check date\.$/, (m, k, a) => `${k === 'Departure' ? '出発地' : '目的地'}のMETARの時刻がETDより ${a} 分後です。日付を確認してください。`],
+  [/^(Departure|Destination) METAR station (\S+) ≠ (\S+)$/, (m, k, a, b) => `${k === 'Departure' ? '出発地' : '目的地'}のMETARの空港 ${a} が ${b} と一致しません。`],
+  [/^(Departure|Destination) TAF station (\S+) ≠ (\S+)$/, (m, k, a, b) => `${k === 'Departure' ? '出発地' : '目的地'}のTAFの空港 ${a} が ${b} と一致しません。`],
+  [/^(Departure|Destination) TAF is not valid at (ETD|ETA) — get a current TAF\.$/, (m, k, t) => `${k === 'Departure' ? '出発地' : '目的地'}のTAFは${t}の時刻に有効ではありません。最新のTAFを入手してください。`],
+  [/^(Departure|Destination) TAF at (ETD|ETA): (\w+)\.$/, (m, k, t, c) => `${k === 'Departure' ? '出発地' : '目的地'}のTAF：${t}の予報は ${c} です。`],
+  [/^(Departure|Destination) TAF: no wind group — calm assumed\.$/, (m, k) => `${k === 'Departure' ? '出発地' : '目的地'}のTAFに風の情報がないため、無風として計算しています。`],
+  [/^(Departure|Destination) TAF (\S+(?: TEMPO)?) (\S+)–(\S+) near (ETD|ETA): (.*)$/, (m, k, g, a, b, t, x) => `${k === 'Departure' ? '出発地' : '目的地'}のTAF：${t}付近に ${g}（${a}–${b}）があります：${x}`],
+  [/^(Departure|Destination) TAF: (.*)$/, (m, k, a) => `${k === 'Departure' ? '出発地' : '目的地'}のTAF：${a}`],
+  [/^(Departure|Destination): temperature needed.*$/, (m, k) => `${k === 'Departure' ? '出発地' : '目的地'}の気温が必要です。入力するか、上空の風に気温を入れてください。`],
+  [/^(Departure|Destination) temperature (\S+)°C is estimated.*$/, (m, k, a) => `${k === 'Departure' ? '出発地' : '目的地'}の気温 ${a}°C は推定値です（TAFには気温がありません）。予報値があれば入力してください。`],
+  [/^(Departure|Destination) altimeter assumed 29\.92 \(TAF has none\)\.$/, (m, k) => `${k === 'Departure' ? '出発地' : '目的地'}の高度計規正値は29.92と仮定しています（TAFにはありません）。`],
+  [/^(Departure|Destination) METAR: (.*)$/, (m, k, a) => `${k === 'Departure' ? '出発地' : '目的地'}METAR：${jp(a)}`],
+  [/^Maintenance indicator \(\$\) present on this station$/, () => '整備中マーク（$）が付いています。センサーの値に注意してください。'],
+  [/^VRB wind (\S+) kt — direction unknown.*$/, (m, a) => `風向不定（VRB）${a} kt：無風として平均しています。確認してください。`],
+  [/^Gust (\S+) kt — steady speed (\S+) kt used for planning\.$/, (m, a, b) => `ガスト ${a} kt：計算には平均風速 ${b} kt を使っています。`],
+  [/^Variable wind direction (\S+)$/, (m, a) => `風向変動 ${a}`],
+  [/^Altimeter given in hPa.*$/, () => '高度計規正値がhPa（Q）なので、inHgに換算しました。'],
+  [/^Station ID not found$/, () => '空港IDが見つかりません'],
+  [/^Observation time \(ddhhmmZ\) not found$/, () => '観測時刻（ddhhmmZ）が見つかりません'],
+  [/^Wind group not found$/, () => '風のグループが見つかりません'],
+  [/^Temperature\/dew point group not found$/, () => '気温/露点のグループが見つかりません'],
+  [/^Altimeter setting not found$/, () => '高度計規正値が見つかりません'],
+  [/^METAR empty$/, () => 'METARが空です'],
+  [/^Valid period \(ddhh\/ddhh\) not found$/, () => '有効期間（ddhh/ddhh）が見つかりません'],
+  [/^(.+): leg distance < 0\.1 NM.*$/, (m, a) => `${a}：前の地点とほぼ同じ位置です（区間0.1 NM未満）。`],
+  [/^Departure PA is negative \((-?\d+) ft\); kept as negative\.$/, (m, a) => `出発地の気圧高度がマイナス（${a} ft）です。マイナスのまま計算しています。`],
+  [/^ISA deviation (\S+)°C at cruise: with the ISA MAP \((\S+) inHg\) actual power ≈ (\S+)%.*$/, (m, a, b, c) => `巡航のISA偏差 ${a}°C：ISAのMAP（${b} inHg）にセットすると実際の出力は約 ${c}% です（AFM：15°Cごとに約3%）。TASはこの出力で読んでいます。MAP自体は補正していません。`],
+  [/^ISA power correction OFF.*$/, () => 'ISA出力補正はオフです（気温に関係なく設定出力でTASを読んでいます）。'],
+  [/^Actual power above 65%.*$/, () => '実際の出力が65%を超えるため、TASは65%の線より少し上を外挿しています。'],
+  [/^Non-positive groundspeed$/, () => '対地速度が0以下になります'],
+  [/^Wind speed exceeds TAS crosswind capability$/, () => '横風成分がTASを超えています']
+];
+function jp(msg) {
+  for (const [re, f] of JP_RULES) { const m = String(msg).match(re); if (m) return f(...m); }
+  return msg;
+}
+
 /* ---------- recalc ---------- */
 let rt;
 function recalc() { clearTimeout(rt); rt = setTimeout(doCalc, 120); }
@@ -1560,7 +1628,7 @@ function render(P, missing, dep, dest) {
     P.warnings.forEach(w => st.push(['w', w]));
     if (!P.errors.length && !P.warnings.length) st.push(['ok', 'All checks passed — still verify AFM readings and weather.']);
   }
-  $('status').innerHTML = st.map(([c, t]) => `<div class="msg ${c}">${c === 'e' ? '⚠' : c === 'w' ? '!' : '✓'} <span>${esc(t)}</span></div>`).join('');
+  $('status').innerHTML = st.map(([c, t]) => `<div class="msg ${c}">${c === 'e' ? '⚠' : c === 'w' ? '!' : '✓'} <span>${esc(jp(t))}</span></div>`).join('');
   const good = P && P.columns && !P.errors.filter(e => !e.startsWith('FUEL')).length;
   renderA(P); renderB(good ? P : null); renderC(good ? P : null); renderD(P); renderWx(P); renderAlt(P); drawProfile(); renderPerf(); renderAirports();
 }
@@ -1699,7 +1767,7 @@ function renderD(P) {
     rows.push(['Destination weather', `${fT(m.destOat)}°C · ${m.dest.altim?.toFixed(2)}`, m.dest.ageMin != null ? `obs ${Math.round(m.dest.ageMin)} min before ETD` : '', $('useT').value === '1' && m.dest.tempPrecise != null ? 'T-group used' : 'main-body temp']);
     rows.push(['Winds aloft', P.cruise ? `${hdg(P.cruise.wind.dir)}°/${fT(P.cruise.wind.spd)} kt ${fT(P.cruise.oat)}°C` : '', PL.aloftValid ? `Valid ${PL.aloftValid}` : 'Valid time not entered', PL.aloftValid ? '<span class="b ok">OK</span>' : '<span class="b est">CHECK</span>']);
   }
-  if (P && P.info) P.info.forEach(i => rows.push(['Note', '', '', esc(i)]));
+  if (P && P.info) P.info.forEach(i => rows.push(['Note', '', '', esc(jp(i))]));
   $('vt').innerHTML = rows.length ? `<thead><tr><th>Item</th><th>Value</th><th>Condition</th><th>Status</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${r[3]}</td></tr>`).join('')}</tbody>` : '<tbody><tr><td class="muted">Verification appears after calculation.</td></tr></tbody>';
   $('detail').textContent = P && P.climb ? detailText(P) : '—';
 }
@@ -2043,6 +2111,17 @@ function autoSrc() {
   const d = ahead(etd) > 2 ? 'taf' : 'metar', a = ahead(eta) > 2 ? 'taf' : 'metar';
   if (PL.depSrc !== d || PL.destSrc !== a) { PL.depSrc = d; PL.destSrc = a; showWxSrc(); }
 }
+
+/* ---------- swap departure / destination ---------- */
+$('bSwap').onclick = () => {
+  readForm();
+  const sw = (a, b) => { const t = PL[a]; PL[a] = PL[b]; PL[b] = t; };
+  sw('dep', 'dest'); sw('depMetar', 'destMetar'); sw('depTaf', 'destTaf'); sw('depSrc', 'destSrc');
+  sw('depTafT', 'destTafT'); sw('depTafA', 'destTafA');
+  if (PL.wxAuto) { const w = PL.wxAuto, t1 = w.depMetar, t2 = w.depTaf; w.depMetar = w.destMetar; w.destMetar = t1; w.depTaf = w.destTaf; w.destTaf = t2; }
+  PL.cps.reverse();
+  writeForm(); recalc(); toast(`Swapped: ${PL.dep || '?'} → ${PL.dest || '?'} (checkpoints reversed)`);
+};
 /* ---------- vertical profile ---------- */
 const prof = $('prof');
 function drawProfile() {
