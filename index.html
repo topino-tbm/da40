@@ -2046,14 +2046,42 @@ $('perf').addEventListener('toggle', renderPerf);
 $('ptStep').addEventListener('change', renderPerf);
 
 /* ---------- weather feed (wx/latest.json from GitHub Actions), multi-report paste, auto METAR/TAF ---------- */
-let WXF = null;
-fetch('wx/latest.json', { cache: 'no-store' }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { WXF = j; autoFill(false); recalc(); }).catch(() => { WXF = null; feedNote(); });
+let WXF = null, wxBusy = false;
+// Sources, newest first: GitHub API on the "wx" branch (no cache), raw file on that branch, then the copy deployed with the page.
+const WX_REPO = 'topino-tbm/da40';
+const WX_SRC = [
+  () => fetch(`https://api.github.com/repos/${WX_REPO}/contents/wx/latest.json?ref=wx&t=${Date.now()}`, { cache: 'no-store', headers: { Accept: 'application/vnd.github.raw+json' } }),
+  () => fetch(`https://raw.githubusercontent.com/${WX_REPO}/wx/wx/latest.json?t=${Date.now()}`, { cache: 'no-store' }),
+  () => fetch(`wx/latest.json?t=${Date.now()}`, { cache: 'no-store' })
+];
+async function loadFeed() {
+  for (const f of WX_SRC) {
+    try { const r = await f(); if (!r.ok) continue; const j = await r.json(); if (j && j.metar) { if (!WXF || Date.parse(j.fetched) >= Date.parse(WXF.fetched)) WXF = j; return true; } } catch (e) { }
+  }
+  return !!WXF;
+}
+async function refreshWx(force) {
+  if (wxBusy) return; wxBusy = true;
+  const btn = $('wxFill'); if (btn) { btn.disabled = true; btn.textContent = 'Updating…'; }
+  const ok = await loadFeed(); wxBusy = false;
+  if (!ok) { feedNote(); if (force) toast('Could not reach the weather feed — paste METAR/TAF instead.'); return; }
+  autoFill(force); recalc();
+  if (force) {
+    const d = $('dep').value.trim().toUpperCase(), a = $('dest').value.trim().toUpperCase();
+    const t = (id) => { const m = (WXF.metar[id] || [])[0]; const z = m && m.match(/\b(\d{2})(\d{4})Z\b/); return z ? `${id} ${z[2]}Z` : `${id} —`; };
+    toast(`Latest METAR: ${t(d)} · ${t(a)}`);
+  }
+}
+refreshWx(false);
+setInterval(() => { if (document.visibilityState === 'visible') refreshWx(false); }, 5 * 60000);
 function feedNote() {
   const el = $('wxFeed'); if (!el) return;
-  if (!WXF) { el.innerHTML = 'Auto weather feed not available here — paste METAR/TAF (several at once is fine).'; return; }
-  const age = Math.round((Date.now() - Date.parse(WXF.fetched)) / 60000);
-  el.innerHTML = `Latest feed: fetched ${age} min ago (aviationweather.gov)${age > 45 ? ' <b style="color:var(--warn)">— stale, check source</b>' : ''} · <a href="#" id="wxFill" style="color:var(--acc);font-weight:700">Fill latest</a>`;
-  const f = $('wxFill'); if (f) f.onclick = (e) => { e.preventDefault(); autoFill(true); recalc(); toast('Filled latest METAR/TAF'); };
+  if (!WXF) { el.innerHTML = 'Auto weather feed not available here — paste METAR/TAF (several at once is fine). <button type="button" class="sm" id="wxFill" style="min-height:30px;padding:2px 10px;font-size:13px">⟳ Retry</button>'; }
+  else {
+    const age = Math.round((Date.now() - Date.parse(WXF.fetched)) / 60000);
+    el.innerHTML = `Feed fetched ${age} min ago (aviationweather.gov)${age > 20 ? ' <b style="color:var(--warn)">— stale</b>' : ''} <button type="button" class="sm" id="wxFill" style="min-height:30px;padding:2px 10px;font-size:13px;margin-inline-start:6px">⟳ Update METAR/TAF</button>`;
+  }
+  const f = $('wxFill'); if (f) f.onclick = () => refreshWx(true);
 }
 PL.wxAuto = PL.wxAuto || {};
 function autoFill(force) {
