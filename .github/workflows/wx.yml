@@ -1,7 +1,7 @@
 name: Update METAR/TAF
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,15 +11,21 @@ concurrency:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/fetch_wx.py
-      - name: Commit if changed
+      # Publish only the weather file to the "wx" branch (single commit, force-pushed).
+      # The app reads it through the GitHub API, so no Pages rebuild is needed.
+      - name: Push to wx branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          mkdir -p /tmp/out/wx && cp wx/latest.json /tmp/out/wx/
+          cd /tmp/out
+          git init -q -b wx
           git config user.name "wx-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add wx/latest.json
-          git diff --cached --quiet && exit 0
-          git commit -m "wx: update METAR/TAF" -q
-          git pull --rebase -q && git push -q
+          git commit -qm "wx $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" wx
